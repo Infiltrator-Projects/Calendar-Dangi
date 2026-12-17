@@ -13,8 +13,6 @@ manifest = json.loads((ROOT / "SOURCE-MANIFEST.json").read_text())
 package = Path(sys.argv[1]).resolve()
 name = "infiltrator-" + manifest["repository"].lower()
 resource = Path("System/Resources") / ("Calendars" if manifest["kind"] == "calendar" else "Clocks") / (manifest["name"] + ".so")
-if os.geteuid() != 0:
-    raise SystemExit("Run this isolated dpkg integration test as root")
 with tempfile.TemporaryDirectory(prefix="provider-upgrade-") as temporary:
     work = Path(temporary)
     stage, system = work / "legacy", work / "system"
@@ -25,7 +23,7 @@ with tempfile.TemporaryDirectory(prefix="provider-upgrade-") as temporary:
     other = resource.parent / "Other Provider.so"
     (stage / other).write_text("unrelated module")
     subprocess.run(["dpkg-deb", "--root-owner-group", "--build", stage, work / "legacy.deb"], check=True)
-    dpkg = ["dpkg", "--root", str(system)]
+    dpkg = ["dpkg", "--force-not-root", "--log=/dev/null", "--root", str(system)]
     subprocess.run([*dpkg, "--unpack", work / "legacy.deb"], check=True)
     subprocess.run([*dpkg, "--unpack", package], check=True)
     query = ["dpkg-query", "--admindir", str(system / "var/lib/dpkg")]
@@ -56,10 +54,10 @@ with tempfile.TemporaryDirectory(prefix="provider-flat-upgrade-") as temporary:
     (image / old).parent.mkdir(parents=True)
     (image / old).write_bytes(b"%PDF-1.4 old manual")
     subprocess.run(["dpkg-deb", "--root-owner-group", "--build", image, work / "old.deb"], check=True)
-    subprocess.run(["dpkg", "--root", system, "--unpack", work / "old.deb"], check=True)
+    subprocess.run(["dpkg", "--force-not-root", "--log=/dev/null", "--root", system, "--unpack", work / "old.deb"], check=True)
     personal = system / "System/Resources/Documentation/Personal.pdf"
     personal.write_bytes(b"personal document")
-    subprocess.run(["dpkg", "--root", system, "--unpack", package], check=True)
+    subprocess.run(["dpkg", "--force-not-root", "--log=/dev/null", "--root", system, "--unpack", package], check=True)
     flat = Path("System/Resources/Documentation") / (manifest["repository"] + ".pdf")
     assert (system / flat).read_bytes().startswith(b"%PDF-")
     assert not (system / old.parent).exists()

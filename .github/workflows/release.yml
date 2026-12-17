@@ -15,18 +15,22 @@ jobs:
     runs-on: [self-hosted, Linux, X64, linux-native]
     timeout-minutes: 20
     steps:
-      - name: Prepare isolated Ubuntu build environment
-        shell: bash
-        run: |
-          set -euo pipefail
-          export DEBIAN_FRONTEND=noninteractive
-          apt-get update
-          apt-get install -y ca-certificates sudo git curl jq gh unzip zip xz-utils build-essential
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           submodules: recursive
       - name: Install build prerequisites
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends build-essential binutils pkg-config libglib2.0-dev libicu-dev gettext locales python3 jq ghostscript git
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          for p in build-essential binutils pkg-config libglib2.0-dev libicu-dev gettext locales python3 jq ghostscript git; do
+            status=$(dpkg-query -W -f='${Status}' "$p" 2>/dev/null || true)
+            [[ "$status" == 'install ok installed' ]] || missing+=("$p")
+          done
+          if ((${#missing[@]})); then
+            printf '::error::Missing native prerequisites: %s\n' "${missing[*]}" >&2
+            exit 1
+          fi
       - name: Verify native PDF dependency detection
         run: python3 tests/check_requirements.py
       - name: Build and qualify the portable release and exact native installer
@@ -35,26 +39,38 @@ jobs:
           set -euo pipefail
           python3 packaging/release.py release
           python3 packaging/check-package.py dist/*.deb portable
-          sudo python3 packaging/check-upgrade.py dist/*.deb
+          python3 packaging/check-upgrade.py dist/*.deb
           installer=$(realpath dist/*.run)
           "$installer" --help
-          sudo "$installer" --profile aggressive --system-package-mode
+          native_work=$(mktemp -d "$RUNNER_TEMP/native-resource.XXXXXX")
+          trap 'rm -rf "$native_work"' EXIT
+          mkdir -p "$native_work/debs" "$native_work/root" "$native_work/control"
+          "$installer" --profile aggressive --build-only --output "$native_work/debs"
+          native_debs=("$native_work/debs"/*.deb)
+          test "${#native_debs[@]}" -eq 1
+          test -s "${native_debs[0]}"
+          dpkg-deb -e "${native_debs[0]}" "$native_work/control"
+          for hook in preinst postinst prerm postrm triggers; do test ! -e "$native_work/control/$hook"; done
+          deps=$(dpkg-deb -f "${native_debs[0]}" Depends)
+          if [[ -n "$deps" ]]; then dpkg-checkbuilddeps -d "$deps" /dev/null; fi
+          dpkg --force-not-root --force-depends --log="$native_work/dpkg.log" --root "$native_work/root" --install "${native_debs[0]}"
+          export NATIVE_TEST_ROOT="$native_work/root"
           package=$(python3 -c 'import json; print("infiltrator-" + json.load(open("SOURCE-MANIFEST.json"))["repository"].lower())')
-          test "$(dpkg-query -W -f='${Status}' "$package")" = 'install ok installed'
+          test "$(dpkg-query --admindir "$native_work/root/var/lib/dpkg" -W -f='${Status}' "$package")" = 'install ok installed'
           version=$(cat VERSION)
-          test "$(dpkg-query -W -f='${Version}' "$package")" = "$version+native1"
+          test "$(dpkg-query --admindir "$native_work/root/var/lib/dpkg" -W -f='${Version}' "$package")" = "$version+native1"
           python3 - <<'PY'
           import hashlib, json, os
           from pathlib import Path
           manifest = json.loads(Path('SOURCE-MANIFEST.json').read_text())
-          library = Path('/System/Resources') / ('Calendars' if manifest['kind'] == 'calendar' else 'Clocks') / (manifest['name'] + '.so')
-          document = Path('/System/Resources/Documentation') / (manifest['repository'] + '.pdf')
+          library = Path(os.environ['NATIVE_TEST_ROOT']) / Path('System/Resources') / ('Calendars' if manifest['kind'] == 'calendar' else 'Clocks') / (manifest['name'] + '.so')
+          document = Path(os.environ['NATIVE_TEST_ROOT']) / Path('System/Resources/Documentation') / (manifest['repository'] + '.pdf')
           assert document.is_file() and document.read_bytes().startswith(b'%PDF-')
           assert not (document.parent / 'BUILD-INFO').exists()
           import subprocess
           package = 'infiltrator-' + manifest['repository'].lower()
           def field(key):
-              return subprocess.check_output(['dpkg-query', '-W', '-f=${' + key + '}', package], text=True).strip()
+              return subprocess.check_output(['dpkg-query', '--admindir', os.environ['NATIVE_TEST_ROOT'] + '/var/lib/dpkg', '-W', '-f=${' + key + '}', package], text=True).strip()
           assert field('X-Infiltrator-Native-Profile') == 'aggressive'
           assert field('X-Infiltrator-PGO') == 'trained-two-pass'
           assert field('X-Infiltrator-Resource-SHA256') == hashlib.sha256(library.read_bytes()).hexdigest()
@@ -65,15 +81,12 @@ jobs:
           Path('dist/contract.json').write_text(json.dumps(contract, indent=2) + '\n')
           PY
 
-      - name: Verify portable and installed native packages contain exactly one SO and one PDF
-        shell: bash
-        run: |
-          set -euo pipefail
+          # Verify both packages contain precisely the expected resources.
           packages=(dist/*.deb)
           test "${#packages[@]}" -eq 1
           pkg=$(dpkg-deb -f "${packages[0]}" Package)
           stage=$(mktemp -d)
-          trap 'rm -rf "$stage"' EXIT
+          trap 'rm -rf "$stage" "$native_work"' EXIT
           dpkg-deb -x "${packages[0]}" "$stage"
           mapfile -d '' -t payload < <(find "$stage" ! -type d -print0)
           test "${#payload[@]}" -eq 2
@@ -84,15 +97,15 @@ jobs:
           test "$(head -c 5 "${portable_pdf[0]}")" = '%PDF-'
           expected_pdf=$(python3 -c 'import json; print(json.load(open("SOURCE-MANIFEST.json"))["repository"] + ".pdf")')
           test "$(basename "${portable_pdf[0]}")" = "$expected_pdf"
-          mapfile -t installed < <(dpkg-query -L "$pkg" | while IFS= read -r path; do
-            if [[ -f "$path" || -L "$path" ]]; then printf '%s\n' "$path"; fi
+          mapfile -t installed < <(dpkg-query --admindir "$native_work/root/var/lib/dpkg" -L "$pkg" | while IFS= read -r path; do
+            if [[ -f "$native_work/root$path" || -L "$native_work/root$path" ]]; then printf '%s\n' "$path"; fi
           done)
           test "${#installed[@]}" -eq 2
           mapfile -t native_so < <(printf '%s\n' "${installed[@]}" | grep -E '^/System/Resources/Calendars/.+\.so$')
           mapfile -t native_pdf < <(printf '%s\n' "${installed[@]}" | grep -E '^/System/Resources/Documentation/[^/]+\.pdf$')
           test "${#native_so[@]}" -eq 1
           test "${#native_pdf[@]}" -eq 1
-          test "$(head -c 5 "${native_pdf[0]}")" = '%PDF-'
+          test "$(head -c 5 "$native_work/root${native_pdf[0]}")" = '%PDF-'
           test "$(basename "${native_pdf[0]}")" = "$expected_pdf"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -100,11 +113,6 @@ jobs:
           path: dist/*
           if-no-files-found: error
           retention-days: 14
-    container:
-      image: ubuntu:24.04
-    defaults:
-      run:
-        shell: bash
     if: ${{ ((github.event_name != 'pull_request' && github.event_name != 'pull_request_target') || github.event.pull_request.head.repo.full_name == github.repository) }}
   publish:
     needs: qualify
