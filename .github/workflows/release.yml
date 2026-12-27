@@ -23,7 +23,7 @@ jobs:
         run: |
           set -euo pipefail
           missing=()
-          for p in build-essential binutils pkg-config libglib2.0-dev libicu-dev gettext locales python3 jq ghostscript git; do
+          for p in build-essential binutils pkg-config libglib2.0-dev libicu-dev gettext locales python3 git; do
             status=$(dpkg-query -W -f='${Status}' "$p" 2>/dev/null || true)
             [[ "$status" == 'install ok installed' ]] || missing+=("$p")
           done
