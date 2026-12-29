@@ -164,7 +164,9 @@ def build_deb(profile, output, jobs):
         documentation.parent.mkdir(parents=True)
         # User-facing provider payload: one provider-owned PDF, no source copies.
         guide = documentation
-        run(["bash", str(ROOT / "common/calendar-tools/guide.sh"), str(guide)])
+        run(["bash", "common/tools/check-temporal-inputs.sh"])
+        shutil.copyfile(ROOT / "docs/GUIDE.pdf", guide)
+        guide.chmod(0o644)
         info = (f"Version: {VERSION}\nPackage version: {package_version}\nRepository: {REPOSITORY}\n"
                 f"Source revision: {revision()}\nArchitecture: {arch}\nProfile: {profile}\n"
                 f"C flags: {shlex.join(flags)}\nLTO: enabled\n"
