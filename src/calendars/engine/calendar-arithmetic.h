@@ -9,10 +9,7 @@
 G_BEGIN_DECLS
 
 /*
- * Calendar-owned arithmetic replacements for fixed-rule ICU providers.
- *
- * Formatting remains delegated to ICU while locale data is being migrated,
- * but conversion and navigation for these providers no longer depend on ICU.
+ * Fixed-rule calendar arithmetic. The provider formats the calculated fields.
  * Navigation helpers use G_MAXINT64 as an internal invalid-JDN sentinel when a
  * requested destination lies outside a maintained provider domain.
  */

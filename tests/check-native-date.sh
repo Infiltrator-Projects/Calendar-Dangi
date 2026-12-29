@@ -19,6 +19,11 @@ for deb in "$@"; do
     "${runner[@]}" 5 512 true "Monday, 20 Eleventh Month gui-mao" 33
     "${runner[@]}" 5 2 false "" 0
     "${runner[@]}" 0 512 false "" 0
+    # Both calendars must follow the UI language, including after switching.
+    runner[5]=2461324
+    LANGUAGE=en_AU "${runner[@]}" 3 512 true "bing-wu" 7
+    LANGUAGE=zh_TW "${runner[@]}" 3 512 true "丙午" 6
+    LANGUAGE=ko_KR "${runner[@]}" 3 512 true "병오" 6
     python3 tests/check_accuracy.py "$so" --authorities
     python3 tests/check_published_dates.py "$so"
     echo "Verified native date display and no ICU dependency in $deb"

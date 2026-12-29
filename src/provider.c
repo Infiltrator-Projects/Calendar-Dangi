@@ -308,8 +308,15 @@ static bool format(const InfiltratrTemporalCalendarProvider *self,
     if (day_name && *day_name && g_utf8_validate(day_name, -1, NULL)) weekday = day_name;
 #endif
     const char *language = g_get_language_names()[0];
-    const gboolean local = language && strncmp(language, "ko", 2U) == 0;
-    if (local) {
+    // The interface language selects the spelling in either chronology.
+    const gboolean chinese = language && strncmp(language, "zh", 2U) == 0;
+    const gboolean korean = language && strncmp(language, "ko", 2U) == 0;
+    if (chinese) {
+        static const char *const translated[] = {"正月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "冬月", "腊月"};
+        static const char *const names[] = {"星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"};
+        weekday = names[w];
+        month = translated[date.month - 1];
+    } else if (korean) {
         static const char *const translated[] = {"정월", "이월", "삼월", "사월", "오월", "유월", "칠월", "팔월", "구월", "시월", "동짓달", "섣달"};
         static const char *const names[] = {"월요일", "화요일", "수요일", "목요일", "금요일", "토요일", "일요일"};
         weekday = names[w];
@@ -318,15 +325,20 @@ static bool format(const InfiltratrTemporalCalendarProvider *self,
     char year[96];
     static const char *const stems[] = {"jia", "yi", "bing", "ding", "wu", "ji", "geng", "xin", "ren", "gui"};
     static const char *const branches[] = {"zi", "chou", "yin", "mao", "chen", "si", "wu", "wei", "shen", "you", "xu", "hai"};
-    static const char *const local_stems[] = {"갑", "을", "병", "정", "무", "기", "경", "신", "임", "계"};
-    static const char *const local_branches[] = {"자", "축", "인", "묘", "진", "사", "오", "미", "신", "유", "술", "해"};
+    static const char *const zh_stems[] = {"甲", "乙", "丙", "丁", "戊", "己", "庚", "辛", "壬", "癸"};
+    static const char *const zh_branches[] = {"子", "丑", "寅", "卯", "辰", "巳", "午", "未", "申", "酉", "戌", "亥"};
+    static const char *const ko_stems[] = {"갑", "을", "병", "정", "무", "기", "경", "신", "임", "계"};
+    static const char *const ko_branches[] = {"자", "축", "인", "묘", "진", "사", "오", "미", "신", "유", "술", "해"};
     if (date.year < 1 || date.year > 60) return false;
     const int cycle = (int)date.year - 1;
-    g_snprintf(year, sizeof year, "%s%s%s", (local ? local_stems : stems)[cycle % 10],
-               local ? "" : "-", (local ? local_branches : branches)[cycle % 12]);
+    const char *const *stem_names = chinese ? zh_stems : korean ? ko_stems : stems;
+    const char *const *branch_names = chinese ? zh_branches : korean ? ko_branches : branches;
+    g_snprintf(year, sizeof year, "%s%s%s", stem_names[cycle % 10],
+               (chinese || korean) ? "" : "-", branch_names[cycle % 12]);
     char leap_text[128];
     if (date.special) {
-        g_snprintf(leap_text, sizeof leap_text, "%s%s", local ? "윤" : "Leap ", month);
+        const char *prefix = chinese ? "闰" : korean ? "윤" : "Leap ";
+        g_snprintf(leap_text, sizeof leap_text, "%s%s", prefix, month);
         month = leap_text;
     }
     gchar *result = NULL;
@@ -337,9 +349,13 @@ static bool format(const InfiltratrTemporalCalendarProvider *self,
     case INFILTRATR_TEMPORAL_CALENDAR_DATE_PART_SHORT:
     case INFILTRATR_TEMPORAL_CALENDAR_DATE_PART_FULL: {
         const gboolean full = part == INFILTRATR_TEMPORAL_CALENDAR_DATE_PART_FULL;
-        if (local) {
-            result = g_strdup_printf("%s년 %s %d일%s%s", year, month, date.day,
-                                     full ? " " : "", full ? weekday : "");
+        if (chinese || korean) {
+            if (chinese)
+                result = g_strdup_printf("%s年%s%d日%s%s", year, month, date.day,
+                                         full ? " " : "", full ? weekday : "");
+            else
+                result = g_strdup_printf("%s년 %s %d일%s%s", year, month, date.day,
+                                         full ? " " : "", full ? weekday : "");
             break;
         }
         result = g_strdup_printf("%s%s%d %s %s%s", full ? weekday : "", full ? ", " : "",
