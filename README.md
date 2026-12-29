@@ -2,7 +2,9 @@
 
 **InfiltratorOS calendar resource** · **Stable ID:** `dangi` · **Module:** `Korean Dangi Calendar.so`
 
-Provider-owned Korean lunisolar year data for 1900–2100, independently checked against KASI-based dates from 1900-01-31 through 2050-11-18; later owned dates are predictions. ICU supplies locale text and the retained projection outside that year table.
+This calendar calculates new moons and solar terms locally. Month eleven contains the December solstice. When thirteen lunar months separate two solstice months, the first month without a principal solar term repeats the previous month number.
+
+The Korean calendar matches 55,079 daily checks from 31 January 1900 to 18 November 2050 against the KASI-based reference in this repository.
 
 **Historical scope/accuracy:** Retrospective conversion is not certified against historic Korean local calculation.
 
@@ -36,7 +38,7 @@ See [source provenance and build details](SOURCE.md), [source manifest](SOURCE-M
 
 ## Independent forensic audit
 
-See [audit findings](docs/FORENSIC-AUDIT.md) for corrections, numerical-model limits and unresolved authority disagreements. A successful build is not a historical-accuracy certificate.
+See [audit findings](docs/FORENSIC-AUDIT.md) for the date checks and their limits. A successful build is not a historical-accuracy certificate.
 
 ## Release and installation
 

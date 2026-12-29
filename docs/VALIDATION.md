@@ -23,6 +23,8 @@ The comparison verifies that splitting and copying the code preserved the existi
 
 No Common files are removed or modified by this copy. See [source record](../SOURCE.md) and [machine-readable results](../VALIDATION-RESULTS.json) for exact evidence and host limitations.
 
-## Owned lunar chronology requalification
+## Current chronology
 
-Provider-owned Korean lunisolar year data for 1900–2100, independently checked against KASI-based dates from 1900-01-31 through 2050-11-18; later owned dates are predictions. ICU supplies locale text and the retained projection outside that year table. The current implementation and test counts are described in `FORENSIC-AUDIT.md`. Initial extraction hashes and copy-comparison results remain historical provenance.
+This calendar calculates new moons and solar terms locally. Month eleven contains the December solstice. When thirteen lunar months separate two solstice months, the first month without a principal solar term repeats the previous month number.
+
+The Korean calendar matches 55,079 daily checks from 31 January 1900 to 18 November 2050 against the KASI-based reference in this repository. Run `make audit-authorities` for the full comparison. The copy records above describe the original extraction.

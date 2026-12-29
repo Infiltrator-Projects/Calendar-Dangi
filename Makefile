@@ -52,6 +52,7 @@ check: all
 	LANGUAGE=en_US LC_ALL=C.UTF-8 $(PYTHON) tests/check_accuracy.py "$(TARGET)"
 audit-authorities: all
 	LANGUAGE=en_US LC_ALL=C.UTF-8 $(PYTHON) tests/check_accuracy.py "$(TARGET)" --authorities
+	LANGUAGE=en_US LC_ALL=C.UTF-8 $(PYTHON) tests/check_published_dates.py "$(TARGET)"
 clean:
 	rm -rf "$(BUILD_DIR)"
 

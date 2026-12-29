@@ -12,7 +12,7 @@ This repository now contains its own implementation of provider `dangi`, its req
 - **Native resource path:** `/System/Resources/Calendars/Korean Dangi Calendar.so`.
 - **Original Common code:** retained unchanged. The original extraction was a copy, not a removal. Independent packaging now transfers only this installed module through dpkg; Common source remains retained.
 
-Combined source files were selected for this provider and split by keeping its existing operations, data and required helper definitions. Inactive provider branches and unreachable definitions were removed. Shared arithmetic, formatting, localization and runtime-bridge helpers are intentionally copied into every repository that needs them. The local build uses only this repository's source and platform dependencies; it does not fetch or link a Common checkout/archive.
+The current build links the pinned Common archive for shared functions. The chronology and formatting live in this repository.
 
 Public Common ABI headers retain compatibility declarations. Those declarations do not install or implement the other providers. The built module exports only its metadata entry and its `calendar` operation-table entry. Existing notices and the original GPL license are retained.
 
@@ -20,14 +20,14 @@ Public Common ABI headers retain compatibility declarations. Those declarations 
 
 ## Build and check
 
-Use a C11 compiler, GNU Make, Python 3 and pkg-config. Development packages required by this copy: glib-2.0, icu-i18n.
+Use a C11 compiler, GNU Make, Python 3 and pkg-config. The provider requires the GLib development files.
 
 ```sh
 make
 make check
 ```
 
-The build directly creates `build/Korean Dangi Calendar.so`. ICU-backed providers retain the copied runtime ABI bridge and use the host's ICU/CLDR data. Independent release and installation tools are now copied into this repository; see `docs/PACKAGING.md`.
+The build directly creates `build/Korean Dangi Calendar.so`. Independent release and installation tools are now copied into this repository; see `docs/PACKAGING.md`.
 
 ## Recorded checks
 
@@ -39,6 +39,8 @@ The build directly creates `build/Korean Dangi Calendar.so`. ICU-backed provider
 
 See `VALIDATION-RESULTS.json` for the tested host and exact source revision. This verifies the copy against the existing implementation; it is not an additional historical-fidelity audit or a cross-platform release qualification.
 
-## Owned lunar chronology requalification
+## Current chronology
 
-Provider-owned Korean lunisolar year data for 1900–2100, independently checked against KASI-based dates from 1900-01-31 through 2050-11-18; later owned dates are predictions. ICU supplies locale text and the retained projection outside that year table. The current implementation and test counts are described in `docs/FORENSIC-AUDIT.md`. Initial extraction hashes and copy-comparison results remain historical provenance.
+This calendar calculates new moons and solar terms locally. Month eleven contains the December solstice. When thirteen lunar months separate two solstice months, the first month without a principal solar term repeats the previous month number.
+
+The Korean calendar matches 55,079 daily checks from 31 January 1900 to 18 November 2050 against the KASI-based reference in this repository. Run `make audit-authorities` for the full comparison. The copy records above describe the original extraction.

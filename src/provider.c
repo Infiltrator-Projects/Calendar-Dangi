@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 1993-2026 Shannon Smith
-/* Use the published year table first and calculate other dates in the provider. */
+/* A single calculated chronology for display, conversion and navigation. */
 #include <infiltratr/temporal_calendar.h>
 #ifndef _WIN32
 #include <langinfo.h>
 #endif
 #include <glib.h>
 #include <stdint.h>
+#include <stdatomic.h>
 #include <string.h>
 #include "calendar-types.h"
 #include "calendar-engine-types.h"
 #include "catalogue.h"
 #include "julian-day.h"
-#include "lunar-data.h"
 
 typedef struct LunarMonth {
     int64_t start, year;
@@ -30,63 +30,6 @@ static int64_t related_year(const CalendarCalendarFields *f)
     return ((int64_t)f->auxiliary - 1) * 60 + f->year - 1 - 2636;
 }
 
-static gboolean month_at(int64_t index, LunarMonth *out)
-{
-    if (out == NULL || index < 0 || index >= LUNAR_MONTH_COUNT) return FALSE;
-    size_t low = 0, high = G_N_ELEMENTS(lunar_years);
-    while (low + 1 < high) {
-        const size_t mid = low + (high - low) / 2;
-        if (lunar_prefix[mid] <= index) low = mid; else high = mid;
-    }
-    const LunarYear *year = &lunar_years[low];
-    const unsigned ordinal = (unsigned)(index - lunar_prefix[low]);
-    int64_t start = year->start;
-    for (unsigned i = 0; i < ordinal; ++i) start += 29 + ((year->lengths >> i) & 1U);
-    const unsigned number = ordinal + 1U;
-    *out = (LunarMonth){ start, LUNAR_FIRST_YEAR + (int64_t)low,
-        (int)(number - (year->leap != 0U && number >= year->leap ? 1U : 0U)),
-        29 + (int)((year->lengths >> ordinal) & 1U),
-        year->leap != 0U && number == year->leap };
-    return TRUE;
-}
-
-static gboolean month_key(int64_t year, int month, gboolean leap,
-                          int64_t *index, LunarMonth *out)
-{
-    if (year < LUNAR_FIRST_YEAR || year > LUNAR_LAST_YEAR) return FALSE;
-    const size_t y = (size_t)(year - LUNAR_FIRST_YEAR);
-    for (int64_t i = lunar_prefix[y]; i < lunar_prefix[y + 1U]; ++i) {
-        LunarMonth candidate;
-        if (!month_at(i, &candidate)) return FALSE;
-        if (candidate.month == month && candidate.leap == leap) {
-            if (index != NULL) *index = i;
-            if (out != NULL) *out = candidate;
-            return TRUE;
-        }
-    }
-    return FALSE;
-}
-
-static gboolean date_at(int64_t jdn, CalendarCalendarFields *out,
-                         int64_t *index)
-{
-    if (jdn < lunar_years[0].start || jdn >= LUNAR_END_JDN) return FALSE;
-    int64_t low = 0, high = LUNAR_MONTH_COUNT;
-    while (low + 1 < high) {
-        const int64_t mid = low + (high - low) / 2;
-        LunarMonth candidate;
-        if (!month_at(mid, &candidate)) return FALSE;
-        if (candidate.start <= jdn) low = mid; else high = mid;
-    }
-    LunarMonth month;
-    if (!month_at(low, &month)) return FALSE;
-    if (out != NULL) *out = (CalendarCalendarFields){
-        (month.year - 4) % 60 + 1, month.month,
-        (int)(jdn - month.start + 1), (int)((month.year + 2636) / 60 + 1), month.leap };
-    if (index != NULL) *index = low;
-    return TRUE;
-}
-
 // The argument is a continuous day count, with midnight at the
 // integer civil JDN. Angles are in degrees except at trig boundaries.
 #include <math.h>
@@ -100,7 +43,9 @@ static double sine_deg(double angle)
     return sin(remainder(angle, 360.0) * radians_per_degree);
 }
 
-static double sun_longitude(double day, double *anomaly)
+#include "conjunction.h"
+
+static double projected_sun(double day, double *anomaly)
 {
     const double eccentricity = 0.016713;
     const double mean = remainder((day - 2447892.0) * (360.0 / civil_year)
@@ -119,7 +64,7 @@ static double elongation(double day)
 {
     const double d = day - 2447892.0;
     double solar_anomaly;
-    const double sun = sun_longitude(day, &solar_anomaly);
+    const double sun = projected_sun(day, &solar_anomaly);
     const double mean = remainder(318.351648 + 13.1763966 * d, 360.0);
     const double perigee = remainder(36.340410 + 0.1114041 * d, 360.0);
     const double twice = 2.0 * (mean - sun);
@@ -146,27 +91,31 @@ static bool in_domain(int64_t jdn)
     return jdn >= INT64_C(-97559412) && jdn <= INT64_C(102440587);
 }
 
-// An index of zero denotes the conjunction in January 2000. The first
-// month of lunar year 2000 begins with conjunction number one.
-static int64_t first_index(void)
-{
-    return 1 - (int64_t)lunar_prefix[2000 - LUNAR_FIRST_YEAR];
-}
-
 static double zone_days(int64_t jdn)
 {
     // Local civil offsets defining the Korean lunar projection.
+    if (jdn >= 2434823 && jdn < 2437522)
+        return 8.5 / 24.0;
     if (jdn >= 2419403) return 9.0 / 24.0;
     if (jdn >= 2413926 && jdn < 2414291) return 7.0 / 24.0;
     return 8.0 / 24.0;
 }
 
-static int64_t lunar_start(int64_t serial)
+static double solar_midnight(int64_t day)
 {
-    const int64_t index = serial - first_index();
-    LunarMonth item;
-    if (month_at(index, &item)) return item.start;
-    if (index == LUNAR_MONTH_COUNT) return LUNAR_END_JDN;
+    const double instant = (double)day - zone_days(day);
+    if (day >= 2414600 && day < 2488900) return apparent_sun(instant);
+    return projected_sun(instant, NULL);
+}
+
+static int64_t calculate_start(int64_t serial)
+{
+    if (serial >= -1249 && serial <= 1262) {
+        const double tt = conjunction_tt((double)serial);
+        const double year = 2000.0 + (tt - 2451545.0) / 365.2425;
+        const double utc = tt + 0.5 - rotation_delay(year) / 86400.0;
+        return (int64_t)floor(utc + zone_days((int64_t)floor(utc)));
+    }
     const int64_t guess = (int64_t)floor(reference_moon + (double)serial * mean_lunation);
     int64_t lo = guess - 4, hi = guess + 4;
     while (lo + 1 < hi) {
@@ -175,6 +124,26 @@ static int64_t lunar_start(int64_t serial)
         else lo = mid;
     }
     return lo;
+}
+
+// Cache recent civil days, keeping the key and day in a single atomic
+// word. A collision only costs a new calculation. Never require a
+// separate atomic runtime on platforms without native 64-bit atomics.
+static int64_t lunar_start(int64_t serial)
+{
+#if ATOMIC_LLONG_LOCK_FREE == 2
+    if (serial >= -1249 && serial <= 1262) {
+        static atomic_ullong recent[64];
+        atomic_ullong *slot = &recent[(uint64_t)serial % G_N_ELEMENTS(recent)];
+        const unsigned long long key = (unsigned long long)(serial + 1250);
+        const unsigned long long pair = atomic_load_explicit(slot, memory_order_relaxed);
+        if ((pair >> 32) == key) return (int64_t)(uint32_t)pair;
+        const int64_t day = calculate_start(serial);
+        atomic_store_explicit(slot, (key << 32) | (uint32_t)day, memory_order_relaxed);
+        return day;
+    }
+#endif
+    return calculate_start(serial);
 }
 
 static int64_t serial_at(int64_t day)
@@ -194,7 +163,7 @@ static int64_t winter_month(int64_t year)
     int64_t hi = lo + 16;
     while (lo + 1 < hi) {
         const int64_t mid = lo + (hi - lo) / 2;
-        const double lon = sun_longitude((double)mid - zone_days(mid), NULL);
+        const double lon = solar_midnight(mid);
         if (remainder(lon - 270.0, 360.0) < 0.0) lo = mid;
         else hi = mid;
     }
@@ -203,14 +172,13 @@ static int64_t winter_month(int64_t year)
 
 static int principal_sector(int64_t start)
 {
-    const double angle = sun_longitude((double)start - zone_days(start), NULL);
-    return (int)floor(angle / 30.0) % 12;
+    const double angle = solar_midnight(start);
+    return ((int)floor(angle / 30.0) % 12 + 12) % 12;
 }
 
 static gboolean calendar_month(int64_t k, LunarMonth *out)
 {
     if (k < -3400000 || k > 3400000) return FALSE;
-    if (month_at(k - first_index(), out)) return TRUE;
     const int64_t day = lunar_start(k);
     const int64_t length = lunar_start(k + 1) - day;
     if (length < 29 || length > 30) return FALSE;
@@ -236,8 +204,6 @@ static gboolean calendar_month(int64_t k, LunarMonth *out)
 
 static gboolean find_month(int64_t year, int number, gboolean leap, LunarMonth *out)
 {
-    if (year >= LUNAR_FIRST_YEAR && year <= LUNAR_LAST_YEAR)
-        return month_key(year, number, leap, NULL, out);
     if (year < -300000 || year > 300000) return FALSE;
     const int64_t begin = winter_month(year - 1);
     for (int i = 1; i <= 15; ++i) {
@@ -253,7 +219,6 @@ static gboolean find_month(int64_t year, int number, gboolean leap, LunarMonth *
 static gboolean chronology_fields(int64_t jdn, CalendarCalendarFields *out)
 {
     if (!in_domain(jdn) || !out) return FALSE;
-    if (date_at(jdn, out, NULL)) return TRUE;
     LunarMonth m;
     if (!calendar_month(serial_at(jdn), &m) || jdn < m.start || jdn >= m.start + m.length)
         return FALSE;
@@ -293,8 +258,7 @@ static bool periods(const InfiltratrTemporalCalendarProvider *self,
     (void)self;
     CalendarCalendarFields current, verify;
     if (!out || !chronology_fields(jdn, &current)) return false;
-    int64_t index;
-    const int64_t serial = date_at(jdn, NULL, &index) ? first_index() + index : serial_at(jdn);
+    const int64_t serial = serial_at(jdn);
     LunarMonth target;
     if (!calendar_month(serial + amount, &target)) return false;
     const int64_t value = target.start + MIN(current.day, target.length) - 1;

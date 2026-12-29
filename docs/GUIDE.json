@@ -17,8 +17,8 @@
   ],
   "example": "A traditional autumn lunar celebration can fall on different Gregorian dates in September or October. Identify the lunar year, month, day and leap-month status before conversion.",
   "history": "Korean lunisolar reckoning has long governed traditional festivals and seasonal life. The legendary foundation era is a chronological convention, not a modern astronomical measurement.",
-  "model": "The provider owns Korean year tables for 1900–2100. Published KASI-based dates from 1900-01-31 through 2050-11-18 were checked independently; subsequent table dates are predictions. ICU supplies locale text and projection outside the owned 1900–2100 year table. Month navigation counts intercalary months separately. Year navigation from a leap month absent in the destination year selects the following ordinary month; day numbers clamp to the target month length. Zero-step navigation preserves the date.",
-  "limits": "The model does not certify every historic court, locality or era. Future projections may differ from official calendars. South Korea's contemporary civil calendar is Gregorian. The date-only representation does not implement a sunset rollover.",
+  "model": "This calendar calculates new moons and solar terms locally. Month eleven contains the December solstice. When thirteen lunar months separate two solstice months, the first month without a principal solar term repeats the previous month number. The Korean calendar matches 55,079 daily checks from 31 January 1900 to 18 November 2050 against the KASI-based reference in this repository.",
+  "limits": "Dates outside the checked range are projections. Historical practices and future official dates may differ. Year navigation skips to the next ordinary month when a leap month has no counterpart. A day beyond the new month ends on its final day.",
   "sources": [
     "Korea Astronomy and Space Science Institute: https://astro.kasi.re.kr/kor/life/pageView/5",
     "Provider model and qualifications: https://github.com/Infiltrator-Projects/Calendar-Dangi/blob/main/docs/MODEL.md",

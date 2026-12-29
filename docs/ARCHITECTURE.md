@@ -1,3 +1,5 @@
 # Korean Dangi Calendar
 
-The Korean Dangi chronology and locale-specific year naming are owned by this provider. Common 1.19.81 (a99ef676b0e43c7e645c81756e3fd38be0a54406) owns generic numeric, civil coordinate, and resource ABI mechanisms. The provider compiles and links its exact Common submodule archive and no longer carries private Common source/header copies. Model, ICU and offline native installer checks remain CI gates.
+This repository owns the calendar calculations, civil time offsets, month navigation and localised text. The same date fields drive the five display formats. The pinned Common submodule supplies the public interface and general utilities. No other calendar is consulted.
+
+The phase series in `src/conjunction.h` uses the serial number of a new moon. The provider computes the civil day and month number in `src/provider.c`. A bounded cache stores recent results on platforms with native 64-bit atomics. Reference months remain under `tests/` and are never read by the installed module.

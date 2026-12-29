@@ -44,3 +44,28 @@ for index,month in enumerate(months):
         text=module.observe(dict(op='calendar_format',args=[j,1,512]));expected=str(day)
         assert text==[True,expected,len(expected)],(j,expected,text);formatting+=1
 print(f'{manifest["id"]}: {count} published-reference daily dates, {navigation} navigation and {formatting} date-format checks passed')
+
+# Include the two joins between the modern phase calculation and the
+# extended projection, even when they lie beyond the reference window.
+from datetime import date
+def observe(op, *args):
+    return module.observe(dict(op=op, args=args))
+
+begin = date(1880, 1, 1).toordinal() + 1721425
+stop = date(2120, 1, 1).toordinal() + 1721425
+ok, jd = observe('start', begin)
+assert ok and begin - 29 <= jd <= begin
+period_count = 0
+while jd < stop:
+    ok, after = observe('periods', jd, 1)
+    assert ok and after - jd in (29, 30), (jd, after)
+    final = after - 1
+    assert observe('fields', jd)[3] == 1
+    assert observe('fields', final)[3] == after - jd
+    assert observe('periods', after, -1) == [True, jd]
+    assert observe('start', final) == [True, jd]
+    assert observe('years', final, 0) == [True, final]
+    assert observe('periods', final, 0) == [True, final]
+    period_count += 1
+    jd = after
+print(f'{manifest["id"]}: {period_count} consecutive months verified across both model boundaries')
