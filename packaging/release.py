@@ -79,8 +79,6 @@ def ensure_requirements(provision):
         packages += ["gettext", "locales"]
     if "glib-2.0" in MANIFEST["build_dependencies"]:
         packages.append("libglib2.0-dev")
-    if "icu-i18n" in MANIFEST["build_dependencies"]:
-        packages.append("libicu-dev")
     run([*command, "install", "-y", "--no-install-recommends", *packages])
     if check_requirements():
         raise RuntimeError("Build prerequisites remain unavailable")
@@ -141,8 +139,6 @@ def runtime_dependencies(library):
     dependencies = ["libc6 (>= " + minimum + ")"]
     if "libglib-2.0.so.0" in names:
         dependencies.append("libglib2.0-0 (>= 2.74) | libglib2.0-0t64 (>= 2.74)")
-    if "icu-i18n" in MANIFEST["build_dependencies"]:
-        dependencies.append(" | ".join("libicu" + str(v) for v in range(72, 82)))
     return ", ".join(dependencies)
 
 

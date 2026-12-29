@@ -23,7 +23,7 @@ jobs:
         run: |
           set -euo pipefail
           missing=()
-          for p in build-essential binutils pkg-config libglib2.0-dev libicu-dev gettext locales python3 git; do
+          for p in build-essential binutils pkg-config libglib2.0-dev gettext locales python3 git; do
             status=$(dpkg-query -W -f='${Status}' "$p" 2>/dev/null || true)
             [[ "$status" == 'install ok installed' ]] || missing+=("$p")
           done
@@ -31,6 +31,15 @@ jobs:
             printf '::error::Missing native prerequisites: %s\n' "${missing[*]}" >&2
             exit 1
           fi
+      - name: Verify independent date calculations against the existing date fixtures
+        shell: bash
+        run: |
+          set -euo pipefail
+          make -j2 BUILD_DIR=build/chronology all
+          g++ -std=c++17 -O2 -Wall -Wextra -Werror -Icommon/include tests/month-boundaries.cpp -ldl -o build/month-boundaries
+          for input in tests/reference-cases.json.args tests/accuracy-cases.json.args; do
+            tail -n +2 "$input" | base64 -d
+          done | build/month-boundaries "build/chronology/Korean Dangi Calendar.so"
       - name: Verify native PDF dependency detection
         run: python3 tests/check_requirements.py
       - name: Build and qualify the portable release and exact native installer
@@ -48,6 +57,7 @@ jobs:
           "$installer" --profile aggressive --build-only --output "$native_work/debs"
           native_debs=("$native_work/debs"/*.deb)
           test "${#native_debs[@]}" -eq 1
+          bash tests/check-native-date.sh dist/*.deb "${native_debs[0]}"
           test -s "${native_debs[0]}"
           dpkg-deb -e "${native_debs[0]}" "$native_work/control"
           for hook in preinst postinst prerm postrm triggers; do test ! -e "$native_work/control/$hook"; done

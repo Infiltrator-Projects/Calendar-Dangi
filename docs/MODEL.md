@@ -9,7 +9,7 @@
 
 ## Maintained model
 
-Provider-owned Korean lunisolar year data for 1900–2100, independently checked against KASI-based dates from 1900-01-31 through 2050-11-18; later owned dates are predictions. ICU supplies locale text and the retained projection outside that year table.
+Provider-owned Korean lunisolar year data for 1900–2100, independently checked against KASI-based dates from 1900-01-31 through 2050-11-18; later owned dates are predictions. Outside the year table, the provider derives new moons and winter solstices from solar and lunar longitude. A thirteenth month repeats the previous month number at the first month without a principal solar term. These extended dates are model projections.
 
 ## Historical scope / fidelity limitation
 
@@ -40,3 +40,7 @@ The model and boundary above are documented from the current resource build map,
 ## Source copy status
 
 The model-specific implementation and required helpers are now copied into this repository. Its behaviour was compared with the original Common 1.19.78 provider; this adds copy-regression evidence, not a new independent historical audit. See [source provenance](../SOURCE.md) and [validation results](../VALIDATION-RESULTS.json). The original Common implementation remains in place.
+
+## Display and dependencies
+
+The module uses its own calculated fields for all five display formats. It uses GLib and the system C library, with no ICU build or runtime requirement. Month and era data are part of the provider. English is the fallback for calendar-specific names without a matching translation.

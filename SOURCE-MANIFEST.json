@@ -5,15 +5,13 @@
   "repository": "Calendar-Dangi",
   "defines": {
     "INFILTRATR_TEMPORAL_DISPLAY_NAME": "\"Korean Dangi Calendar\"",
-    "RESOURCE_DANGI": "1",
-    "RESOURCE_FAMILY_ICU": "1"
+    "RESOURCE_DANGI": "1"
   },
   "mode": "CALENDAR_CALENDAR_MODE_DANGI",
   "entry": "resources/temporal/src/calendars/native-calendar.c",
-  "family": "ICU",
+  "family": "native",
   "build_dependencies": [
-    "glib-2.0",
-    "icu-i18n"
+    "glib-2.0"
   ],
   "upstream_repository": "Infiltrator-Projects/Libraries",
   "upstream_revision": "8d60662114e3052380f6f88ad3cacd9732ae7131",
@@ -137,71 +135,6 @@
       "source_sha256": "33d2214c5bb620a5017aed646bc89b7c07a4a5d1a2218e77d8e57b969b80d3d1",
       "copied_sha256": "33d2214c5bb620a5017aed646bc89b7c07a4a5d1a2218e77d8e57b969b80d3d1",
       "selected_definitions": []
-    },
-    {
-      "path": "src/calendars/engine/icu-calendar.c",
-      "source_path": "resources/temporal/src/calendars/engine/icu-calendar.c",
-      "source_sha256": "48e753f455c0147fe6ab0522ae3a157ac4a9b77a8e0e618d6db1dd53dcf0aaa4",
-      "copied_sha256": "79241c804fea5734c9f6de743ba40cfa3c6c1f4348584e99f79c9d353a50b6bf",
-      "selected_definitions": [
-        "ICU_MAX_DAY_OFFSET",
-        "ICU_MILLIS_ABSOLUTE_LIMIT",
-        "ICU_MIN_DAY_OFFSET",
-        "MILLISECONDS_PER_DAY",
-        "PROLEPTIC_GREGORIAN_CUTOVER",
-        "calendar_icu_add_months",
-        "calendar_icu_add_years",
-        "calendar_icu_fields_from_jdn",
-        "calendar_icu_format",
-        "calendar_icu_month_start",
-        "icu_add",
-        "jdn_to_udate",
-        "make_icu_locale",
-        "open_icu_calendar",
-        "pattern_for_part",
-        "udate_to_jdn",
-        "utc_zone",
-        "utf16_to_utf8"
-      ]
-    },
-    {
-      "path": "src/calendars/engine/icu-calendar.h",
-      "source_path": "resources/temporal/src/calendars/engine/icu-calendar.h",
-      "source_sha256": "70db993a445e6521412efae706a76b480d01ed0a9f9d7cb328ad7737464dab0c",
-      "copied_sha256": "70db993a445e6521412efae706a76b480d01ed0a9f9d7cb328ad7737464dab0c",
-      "selected_definitions": []
-    },
-    {
-      "path": "src/calendars/engine/icu-compat-bridge.c",
-      "source_path": "resources/temporal/src/calendars/engine/icu-compat-bridge.c",
-      "source_sha256": "db4cfffe976993833e512669f4d537785aeb67b022d434ddcd0f3b89e4342dee",
-      "copied_sha256": "7a58fdf6aacc89c8aa13c9179c3eede89ada2efdf91ac5e3805092565b7c11b4",
-      "selected_definitions": [
-        "bridge_once",
-        "close_bridge_modules",
-        "get_bridge",
-        "initialise_bridge",
-        "initialise_bridge_windows",
-        "load_symbol",
-        "set_missing",
-        "try_icu_major",
-        "u_strFromUTF8",
-        "u_strToUTF8",
-        "ucal_add",
-        "ucal_close",
-        "ucal_get",
-        "ucal_getLimit",
-        "ucal_getMillis",
-        "ucal_open",
-        "ucal_set",
-        "ucal_setGregorianChange",
-        "ucal_setMillis",
-        "udat_close",
-        "udat_format",
-        "udat_open",
-        "udat_setCalendar",
-        "uloc_setKeywordValue"
-      ]
     },
     {
       "path": "src/provider.c",
