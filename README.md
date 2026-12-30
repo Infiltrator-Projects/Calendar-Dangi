@@ -2,11 +2,8 @@
 
 Korean lunisolar dates use local civil days for conjunctions and solar terms. A change of meridian can place a conjunction on a different day from the corresponding Chinese calendar. Seollal is the first day of the first lunar month. Dangi can also mean an era count from Dangun. This module instead exposes the sexagenary year and a cycle number.
 
-The InfiltratorOS calendar resource `dangi` implements the [Korean Dangi Calendar reference](docs/reference/README.md). The reference covers the selected historical convention, calculations, numerical limits, worked examples, vocabulary, public interface and sources.
+The InfiltratorOS calendar resource `dangi` implements the rules in the [Korean Dangi Calendar manual](docs/GUIDE.pdf). The PDF includes the historical convention, calculations, numerical limits, worked examples, vocabulary, public interface, reconstruction procedure, tests and sources.
 
-- [Offline reconstruction and independent testing](docs/reference/REBUILD.md)
-- [Feature and evidence register](docs/reference/COVERAGE.md)
-- [Illustrated reading guide](docs/GUIDE.pdf)
 - [Source history](SOURCE.md)
 
 ## Build and verify
