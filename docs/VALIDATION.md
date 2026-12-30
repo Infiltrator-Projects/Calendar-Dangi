@@ -1,3 +1,5 @@
+> Historical notes for the previous implementation at `41b9d85c1ecc`. See the [current build and test](../README.md#build-and-test).
+
 # Korean Dangi Calendar — copy validation
 
 ## Completed checks

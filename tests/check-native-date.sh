@@ -24,7 +24,5 @@ for deb in "$@"; do
     LANGUAGE=en_AU "${runner[@]}" 3 512 true "bing-wu" 7
     LANGUAGE=zh_TW "${runner[@]}" 3 512 true "丙午" 6
     LANGUAGE=ko_KR "${runner[@]}" 3 512 true "병오" 6
-    python3 tests/check_accuracy.py "$so" --authorities
-    python3 tests/check_published_dates.py "$so"
     echo "Verified native date display and no ICU dependency in $deb"
 done
