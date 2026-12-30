@@ -1,3 +1,5 @@
+> Historical record from an earlier revision. Its test paths, dependencies and results belong to that revision. See the [current reference and test scope](reference/COVERAGE.md).
+
 # Korean Dangi Calendar verification
 
 The Korean calendar matches 55,079 daily checks from 31 January 1900 to 18 November 2050 against the KASI-based reference in this repository.
