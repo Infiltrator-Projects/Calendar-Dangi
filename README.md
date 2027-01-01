@@ -23,3 +23,7 @@ The portable resource is `build/Korean Dangi Calendar.so`. Use `make deb` in a c
 ## Model boundary
 
 The offline table is a transcription of the project’s KASI-based Korean month records. Its provenance points to korean-lunar-calendar 0.4.0. Historical offsets are model assumptions. The rows represent published evidence within their stated dates. The astronomical projection is a separate specification.
+
+## Installed files
+
+The portable and native packages install `/System/Libraries/Calendars/Korean Dangi.so` and `/System/Resources/Manuals/Calendars/Korean Dangi.pdf`. The package identifier remains `calendar-dangi`.
