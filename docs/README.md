@@ -1,6 +1,6 @@
 # Korean Dangi Calendar documentation
 
-[History and practice](HISTORY.md) begins on [page 20 of the manual](GUIDE.pdf#page=20). It includes a chronology, regional comparisons and an annotated bibliography.
+[History and practice](HISTORY.md) begins on [page 20 of the manual](GUIDE.pdf#page=20). It includes a chronology and regional comparisons.
 
 [Reference manual, reconstruction and verification (PDF)](GUIDE.pdf)
 
